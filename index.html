@@ -1,0 +1,72 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Upside Down Survival — 3D Shooter Game</title>
+<style>
+*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#05030d;color:#fff;font-family:Arial,sans-serif}
+#ui{position:fixed;inset:0;pointer-events:none;z-index:5}
+#hud{position:absolute;top:16px;left:16px;background:#0009;border:1px solid #f43f5e88;border-radius:16px;padding:14px 18px;backdrop-filter:blur(8px)}
+#hud b{color:#fb7185}.bar{width:210px;height:12px;background:#ffffff22;border-radius:99px;overflow:hidden;margin-top:6px}#hp{height:100%;width:100%;background:linear-gradient(90deg,#22c55e,#a3e635)}
+#cross{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:34px;color:#fff;text-shadow:0 0 12px #f43f5e}
+#start{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle,#3b0764cc,#020617ee);pointer-events:auto;text-align:center;padding:20px}
+h1{font-size:clamp(38px,8vw,78px);margin:0;color:#fb7185;text-shadow:0 0 28px #e11d48,0 0 70px #7c3aed;letter-spacing:2px}
+button{pointer-events:auto;padding:16px 34px;border:0;border-radius:999px;background:linear-gradient(90deg,#e11d48,#7c3aed);color:#fff;font-size:20px;font-weight:900;cursor:pointer;box-shadow:0 16px 40px #e11d4866}
+#msg{position:absolute;bottom:24px;left:50%;transform:translateX(-50%);background:#000a;padding:10px 18px;border-radius:999px}
+.touch{position:absolute;bottom:86px;width:64px;height:64px;border-radius:50%;background:#ffffff22;border:1px solid #fff6;display:none;align-items:center;justify-content:center;font-size:24px;pointer-events:auto}
+#fire{right:22px;background:#e11d4888}#jump{right:100px}
+@media(pointer:coarse){.touch{display:flex}}
+</style></head><body>
+<div id="ui"><div id="hud"><b>UPSIDE DOWN SURVIVAL</b><div>Health</div><div class="bar"><div id="hp"></div></div><div id="stats">Wave 1 • Score 0 • Ammo 30</div></div><div id="cross">+</div><div id="msg">WASD move • Mouse look • Click shoot • Shift run • R reload</div><div class="touch" id="jump">⬆</div><div class="touch" id="fire">🔥</div>
+<div id="start"><h1>UPSIDE DOWN<br>SURVIVAL</h1><p>Dark world. Monsters aa rahe hain. Survive karo, shoot karo, wave clear karo.</p><button id="play">▶ PLAY GAME</button><p>PC: WASD + Mouse + Click &nbsp;|&nbsp; Mobile: drag to look, fire button dabao</p></div></div>
+<script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+<script>
+let scene=new THREE.Scene();scene.background=new THREE.Color(0x090314);scene.fog=new THREE.FogExp2(0x12051f,.028);
+let camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,300);camera.position.set(0,2,8);
+let renderer=new THREE.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;document.body.appendChild(renderer.domElement);
+scene.add(new THREE.AmbientLight(0x8866ff,.55));
+let moon=new THREE.PointLight(0xff3355,3,90);moon.position.set(-18,24,-20);scene.add(moon);
+let blue=new THREE.PointLight(0x00ccff,2,70);blue.position.set(22,14,18);scene.add(blue);
+// ground
+let ground=new THREE.Mesh(new THREE.PlaneGeometry(140,140),new THREE.MeshStandardMaterial({color:0x17102b,roughness:1}));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+// glowing grid roads
+for(let i=-60;i<=60;i+=12){let l=new THREE.Mesh(new THREE.BoxGeometry(.18,.03,130),new THREE.MeshBasicMaterial({color:0x7c3aed}));l.position.set(i,.03,0);scene.add(l);let m=l.clone();m.rotation.y=Math.PI/2;m.position.set(0,.04,i);scene.add(m)}
+// buildings / trees / rocks
+function box(x,z,w,h,d,c){let o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color:c,roughness:.85}));o.position.set(x,h/2,z);o.castShadow=o.receiveShadow=true;scene.add(o);return o}
+for(let i=0;i<42;i++){let x=(Math.random()-.5)*115,z=(Math.random()-.5)*115;if(Math.abs(x)<9&&Math.abs(z)<9)continue;box(x,z,3+Math.random()*5,4+Math.random()*15,3+Math.random()*5,[0x24163f,0x1e293b,0x3b1230][i%3])}
+for(let i=0;i<70;i++){let x=(Math.random()-.5)*125,z=(Math.random()-.5)*125;let t=new THREE.Mesh(new THREE.ConeGeometry(1.2,5,7),new THREE.MeshStandardMaterial({color:0x10251d}));t.position.set(x,3.4,z);scene.add(t);let tr=new THREE.Mesh(new THREE.CylinderGeometry(.22,.3,2),new THREE.MeshStandardMaterial({color:0x3f2a1d}));tr.position.set(x,1,z);scene.add(tr)}
+// portal
+let portal=new THREE.Mesh(new THREE.TorusGeometry(5,.45,16,60),new THREE.MeshBasicMaterial({color:0xff2255}));portal.position.set(0,6,-34);scene.add(portal);
+let portal2=new THREE.Mesh(new THREE.TorusGeometry(3.6,.25,16,60),new THREE.MeshBasicMaterial({color:0x00e5ff}));portal2.position.copy(portal.position);scene.add(portal2);
+// particles
+let pg=new THREE.BufferGeometry(),pts=[];for(let i=0;i<900;i++)pts.push((Math.random()-.5)*130,Math.random()*28,(Math.random()-.5)*130);pg.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));scene.add(new THREE.Points(pg,new THREE.PointsMaterial({color:0xff88aa,size:.14})));
+// gun
+let gun=new THREE.Group();let gb=new THREE.Mesh(new THREE.BoxGeometry(.16,.22,1.05),new THREE.MeshStandardMaterial({color:0x111827}));let barrel=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,.75),new THREE.MeshStandardMaterial({color:0x64748b}));barrel.rotation.x=Math.PI/2;barrel.position.set(0,.08,-.75);let glow=new THREE.Mesh(new THREE.BoxGeometry(.18,.05,.5),new THREE.MeshBasicMaterial({color:0xff2255}));glow.position.y=.15;gun.add(gb,barrel,glow);gun.position.set(.48,-.42,-.9);camera.add(gun);scene.add(camera);
+// monsters
+let monsters=[],wave=1,score=0,health=100,ammo=30,playing=false;
+function monster(){let g=new THREE.Group();let body=new THREE.Mesh(new THREE.CapsuleGeometry(.75,1.5,6,12),new THREE.MeshStandardMaterial({color:0x2a0a18,roughness:.6}));body.position.y=1.7;body.castShadow=true;g.add(body);
+let head=new THREE.Mesh(new THREE.SphereGeometry(.62,18,14),new THREE.MeshStandardMaterial({color:0x45152a}));head.position.y=3.25;head.scale.set(1,1.25,.8);g.add(head);
+[-.25,.25].forEach(x=>{let e=new THREE.Mesh(new THREE.SphereGeometry(.11,10,8),new THREE.MeshBasicMaterial({color:0xff0022}));e.position.set(x,3.38,.52);g.add(e)});
+for(let i=0;i<8;i++){let tooth=new THREE.Mesh(new THREE.ConeGeometry(.07,.38,5),new THREE.MeshBasicMaterial({color:0xffffff}));tooth.position.set(-.35+i*.1,2.92,.55);tooth.rotation.x=Math.PI;g.add(tooth)}
+[-1,1].forEach(s=>{let arm=new THREE.Mesh(new THREE.CapsuleGeometry(.18,1.7,4,8),new THREE.MeshStandardMaterial({color:0x2a0a18}));arm.position.set(s*1.05,1.9,0);arm.rotation.z=s*.55;g.add(arm)});
+let a=Math.random()*Math.PI*2,r=34+Math.random()*18;g.position.set(Math.cos(a)*r,0,Math.sin(a)*r-8);g.userData={hp:3+wave,speed:2.2+Math.random()*1.4+wave*.18};scene.add(g);monsters.push(g)}
+function spawn(){for(let i=0;i<4+wave*2;i++)monster();update()}
+function update(){document.getElementById('stats').textContent=`Wave ${wave} • Score ${score} • Ammo ${ammo} • Monsters ${monsters.length}`;document.getElementById('hp').style.width=Math.max(0,health)+'%'}
+let keys={},yaw=0,pitch=0,velY=0;
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key.toLowerCase()==='r'){ammo=30;update()}});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+document.getElementById('play').onclick=()=>{document.getElementById('start').style.display='none';playing=true;spawn();renderer.domElement.requestPointerLock&&renderer.domElement.requestPointerLock()};
+addEventListener('mousemove',e=>{if(document.pointerLockElement){yaw-=e.movementX*.0022;pitch-=e.movementY*.0022;pitch=Math.max(-1.1,Math.min(1.1,pitch))}});
+let tx,ty;addEventListener('touchstart',e=>{tx=e.touches[0].clientX;ty=e.touches[0].clientY});addEventListener('touchmove',e=>{if(tx===undefined)return;yaw-=(e.touches[0].clientX-tx)*.006;pitch-=(e.touches[0].clientY-ty)*.006;pitch=Math.max(-1.1,Math.min(1.1,pitch));tx=e.touches[0].clientX;ty=e.touches[0].clientY});
+function shoot(){if(!playing)return;if(ammo<=0){document.getElementById('msg').textContent='Ammo khatam! R dabao reload ke liye';return}ammo--;gun.position.z=-.72;setTimeout(()=>gun.position.z=-.9,70);
+let dir=new THREE.Vector3();camera.getWorldDirection(dir);let best=null,bd=999;monsters.forEach(m=>{let to=m.position.clone().add(new THREE.Vector3(0,2.2,0)).sub(camera.position);let d=to.length();let ang=to.normalize().angleTo(dir);if(ang<.11&&d<bd){bd=d;best=m}});
+if(best){best.userData.hp--;best.position.add(dir.clone().multiplyScalar(1.2));if(best.userData.hp<=0){scene.remove(best);monsters=monsters.filter(m=>m!==best);score+=100;document.getElementById('msg').textContent='Monster down! +100';if(monsters.length===0){wave++;health=Math.min(100,health+25);ammo=30;document.getElementById('msg').textContent='Wave clear! Next wave aa rahi hai...';setTimeout(spawn,1600)}}}
+update()}
+addEventListener('mousedown',e=>{if(playing&&document.pointerLockElement)shoot()});
+document.getElementById('fire').ontouchstart=e=>{e.preventDefault();shoot()};document.getElementById('jump').ontouchstart=e=>{e.preventDefault();if(camera.position.y<=2.01)velY=6};
+let clock=new THREE.Clock();
+function loop(){requestAnimationFrame(loop);let dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;portal.rotation.z+=dt*.7;portal2.rotation.z-=dt*1.1;portal.scale.setScalar(1+Math.sin(t*2)*.05);
+if(playing){camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;let sp=keys.shift?11:6.5;let f=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),r=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
+if(keys.w)camera.position.addScaledVector(f,sp*dt);if(keys.s)camera.position.addScaledVector(f,-sp*dt);if(keys.a)camera.position.addScaledVector(r,-sp*dt);if(keys.d)camera.position.addScaledVector(r,sp*dt);
+if(keys[' ']&&camera.position.y<=2.01)velY=6;velY-=16*dt;camera.position.y+=velY*dt;if(camera.position.y<2){camera.position.y=2;velY=0}
+camera.position.x=Math.max(-62,Math.min(62,camera.position.x));camera.position.z=Math.max(-62,Math.min(62,camera.position.z));
+monsters.forEach(m=>{let to=camera.position.clone().sub(m.position);to.y=0;let d=to.length();m.lookAt(camera.position.x,0,camera.position.z);m.position.y=Math.abs(Math.sin(t*5+m.position.x))*.22;if(d>2.3)m.position.add(to.normalize().multiplyScalar(m.userData.speed*dt));else{health-=18*dt;if(health<=0){health=0;playing=false;document.getElementById('start').style.display='flex';document.querySelector('#start p').textContent='Game Over! Score: '+score+' • Wave: '+wave;document.getElementById('play').textContent='↻ PLAY AGAIN';monsters.forEach(x=>scene.remove(x));monsters=[];wave=1;score=0;health=100;ammo=30}update()}})}
+renderer.render(scene,camera)}loop();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script></body></html>
